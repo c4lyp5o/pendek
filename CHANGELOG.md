@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- Password hashing, cookies and random codes use Bun's own functions instead of `bcryptjs`, `cookie` and `nanoid`. Existing passwords and sessions keep working.
+
 ## [2.2.0] - 2027-01-01
 
 ### Upgrading

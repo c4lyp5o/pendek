@@ -1,3 +1,4 @@
+import { hashPassword } from "../password.js";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,7 +29,6 @@ const REG_PASS = "test-user-pass-123";
 
 const dataDir = mkdtempSync(join(tmpdir(), "pendek-e2e-"));
 let prisma = null;
-let bcrypt = null;
 let proc = null;
 let superadminId = null;
 let regularId = null;
@@ -93,14 +93,13 @@ beforeAll(async () => {
 	if (migrated.exitCode !== 0) throw new Error(`migrate failed: ${migrated.stderr}`);
 	const dbmod = await import("../db.js");
 	prisma = dbmod.prisma;
-	bcrypt = (await import("bcryptjs")).default;
 
 	// Clean leftovers from an aborted run, then seed fixtures.
 	await prisma.code.deleteMany({ where: { belongsTo: { username: { startsWith: PREFIX } } } });
 	await prisma.user.deleteMany({ where: { username: { startsWith: PREFIX } } });
 
-	const adminHash = await bcrypt.hash(ADMIN_PASS, 12);
-	const regHash = await bcrypt.hash(REG_PASS, 12);
+	const adminHash = await hashPassword(ADMIN_PASS);
+	const regHash = await hashPassword(REG_PASS);
 	const admin = await prisma.user.create({
 		data: { username: ADMIN_USER, password: adminHash, role: "superadmin" },
 	});
@@ -400,7 +399,7 @@ describe("static files (e2e)", () => {
 describe("stale sessions (e2e)", () => {
 	test("demoted superadmin loses admin access on the same cookie", async () => {
 		const name = `${PREFIX}demote`;
-		const hash = await bcrypt.hash("demote-pass-123", 12);
+		const hash = await hashPassword("demote-pass-123");
 		const u = await prisma.user.create({ data: { username: name, password: hash, role: "superadmin" } });
 		const l = await login(name, "demote-pass-123");
 		expect((await api("/api/admin/users", { cookie: l.cookie })).status).toBe(200);
@@ -413,7 +412,7 @@ describe("stale sessions (e2e)", () => {
 
 	test("deleted user's session is treated as logged out", async () => {
 		const name = `${PREFIX}gone`;
-		const hash = await bcrypt.hash("gone-pass-123", 12);
+		const hash = await hashPassword("gone-pass-123");
 		const u = await prisma.user.create({ data: { username: name, password: hash } });
 		const l = await login(name, "gone-pass-123");
 		expect((await api("/api/links", { cookie: l.cookie })).status).toBe(200);
