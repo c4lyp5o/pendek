@@ -1,147 +1,88 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
-import useSWR from "swr";
 import { Link } from "react-router-dom";
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
+import useSWR from "swr";
+import { btn, cx, EmptyState, Loading, nfmt, PageHeader, panel } from "../ez/ui";
+import { api } from "../lib/api";
 
-import LoadingScreenNoThanks from "../components/loadingScreenNoThanks";
-import ErrorScreen from "../components/errorScreen";
-
-const fetcher = (url) =>
-	fetch(url, { credentials: "include" }).then((res) => {
-		if (!res.ok) throw new Error("Failed to load");
-		return res.json();
-	});
+const PAGE_SIZE = 10;
 
 export default function Links() {
 	const [page, setPage] = useState(1);
-	const { data, isLoading, error } = useSWR(
-		`/api/links/?page=${page}&pageSize=10`,
-		fetcher
-	);
-	const totalPages = Math.max(1, Math.ceil((data?.totalCodes || 0) / 10));
-
-	const convertISODate = (date) => new Date(date).toLocaleDateString();
-
-	if (error) return <ErrorScreen />;
-	if (isLoading) return <LoadingScreenNoThanks />;
-
-	const perPage = data.pageSize || 10;
-	const start = data.codes.length ? (page - 1) * perPage + 1 : 0;
-	const end = Math.min((page - 1) * perPage + data.codes.length, data.totalCodes);
+	const { data, error } = useSWR(`/api/links/?page=${page}&pageSize=${PAGE_SIZE}`, (url) => api(url), {
+		keepPreviousData: true,
+	});
+	const pages = Math.max(1, Math.ceil((data?.totalCodes || 0) / PAGE_SIZE));
 
 	return (
 		<>
-			<div className="flex items-center justify-between mb-6">
-				<h1 className="text-lg font-semibold tracking-tight">Your Links</h1>
-				<Link to="/dashboard/links/create" className="btn btn-primary !px-3.5 !py-1.5 text-sm">
-					<span className="flex items-center gap-1.5">
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							fill="none"
-							viewBox="0 0 24 24"
-							strokeWidth="2"
-							stroke="currentColor"
-							className="w-3.5 h-3.5"
-						>
-							<path
-								strokeLinecap="round"
-								strokeLinejoin="round"
-								d="M12 4.5v15m7.5-7.5h-15"
-							/>
-						</svg>
-						Create
-					</span>
-				</Link>
-			</div>
-
-			{data.codes.length === 0 ? (
-				<div className="rounded-lg bg-surface hairline p-10 text-center">
-					<p className="short text-sm text-mute">No</p>
-					<p className="mt-1 text-sm text-mute">
-						You haven&apos;t created any links yet.{" "}
-						<Link to="/dashboard/links/create" className="text-accent hover:underline">
-							Create your first one
-						</Link>
-						.
-					</p>
-				</div>
-			) : (
-				<>
-					<ul
-						role="list"
-						className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-					>
+			<PageHeader
+				title="Links"
+				sub={data && `${nfmt(data.totalCodes)} in total`}
+				aside={
+					<Link to="/dashboard/links/create" className={cx(btn.base, btn.primary)}>
+						<Plus className="size-4" />
+						New link
+					</Link>
+				}
+			/>
+			<div className="mt-5">
+				{error ? (
+					<EmptyState title="Your links could not be loaded." hint={error.message} />
+				) : !data ? (
+					<Loading />
+				) : data.codes.length === 0 ? (
+					<EmptyState title="No links yet." hint="Make one with New link." />
+				) : (
+					<ul className={cx(panel, "divide-y divide-line")}>
 						{data.codes.map((link) => (
-							<li
-								key={link.id}
-								className="col-span-1 rounded-lg bg-surface hairline transition-colors hover:bg-raised"
-							>
-								<Link to={`/dashboard/links/${link.id}`} className="block p-5">
-									<h3 className="short text-accent text-sm font-medium break-all hover:underline">
-										{link.code}
-									</h3>
-									<p className="mt-3 text-xs text-mute">
-										Created {convertISODate(link.createdAt)}
-									</p>
-									<p className="mt-1 text-sm text-ink truncate">
-										{link.urls.map((u) => u.url).join(", ")}
-									</p>
-									<p className="mt-2 inline-flex items-center gap-1.5 text-xs text-dim">
-										<svg
-											xmlns="http://www.w3.org/2000/svg"
-											fill="none"
-											viewBox="0 0 24 24"
-											strokeWidth="1.5"
-											stroke="currentColor"
-											className="w-3.5 h-3.5"
-										>
-											<path
-												strokeLinecap="round"
-												strokeLinejoin="round"
-												d="M3.75 4.5h16.5M4.5 4.5v13.5H21m-13.5-3H21L17.25 9M7.5 13.5H4.5L7.5 9"
-											/>
-										</svg>
-										{link.timesClicked} clicks
-									</p>
+							<li key={link.id}>
+								<Link
+									to={`/dashboard/links/${link.id}`}
+									className="flex items-center gap-4 px-5 py-3 transition-colors hover:bg-hover"
+								>
+									<div className="min-w-0 flex-1">
+										<p className="font-code text-[13px] text-accent">{link.code}</p>
+										<p className="truncate text-[13px] text-dim">
+											{link.urls.map((u) => u.url).join(", ")}
+										</p>
+									</div>
+									<div className="flex-none text-right">
+										<p className="font-mono text-[13px]">
+											{nfmt(link.timesClicked)} {link.timesClicked === 1 ? "click" : "clicks"}
+										</p>
+										<p className="text-[12px] text-mute">
+											{new Date(link.createdAt).toLocaleDateString()}
+										</p>
+									</div>
 								</Link>
 							</li>
 						))}
 					</ul>
-
-					{data.codes.length > 0 && (
-						<div className="mt-6 flex items-center justify-between hairline-t pt-4">
-							<p className="text-xs text-mute">
-								Showing <span className="text-ink font-medium">{start}</span>–
-								<span className="text-ink font-medium">{end}</span> of{" "}
-								<span className="text-ink font-medium">{data.totalCodes}</span>
-							</p>
-							<nav
-								className="isolate inline-flex items-center gap-2"
-								aria-label="Pagination"
-							>
-								<button
-									onClick={() => setPage(page - 1)}
-									disabled={page === 1}
-									className="btn btn-ghost !px-2 !py-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-								>
-									<span className="sr-only">Previous</span>
-									<ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
-								</button>
-								<span className="short text-xs text-dim">
-									{page} / {totalPages}
-								</span>
-								<button
-									onClick={() => setPage(page + 1)}
-									disabled={page === totalPages}
-									className="btn btn-ghost !px-2 !py-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-								>
-									<span className="sr-only">Next</span>
-									<ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-								</button>
-							</nav>
-						</div>
-					)}
-				</>
+				)}
+			</div>
+			{pages > 1 && (
+				<nav className="mt-4 flex items-center justify-end gap-3" aria-label="Pages">
+					<span className="font-mono text-[12px] text-mute">
+						{page} of {pages}
+					</span>
+					<button
+						type="button"
+						className={cx(btn.sm, btn.ghost)}
+						onClick={() => setPage(page - 1)}
+						disabled={page === 1}
+					>
+						Previous
+					</button>
+					<button
+						type="button"
+						className={cx(btn.sm, btn.ghost)}
+						onClick={() => setPage(page + 1)}
+						disabled={page >= pages}
+					>
+						Next
+					</button>
+				</nav>
 			)}
 		</>
 	);

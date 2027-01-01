@@ -1,18 +1,19 @@
-# Ignore node_modules (installed fresh inside the image)
-**/node_modules
-
-# Ignore .env files as they may contain sensitive data
-**/.env
-**/.env.*
-
-# Ignore logs
-*.log
-npm-debug.log*
-
-# Build outputs — frontend is rebuilt inside the image
+# Local state and databases: an image must never carry them
+/data/
+pendek-data/
+**/*.db
+**/*.sqlite
 frontend/dist
 .next
+.next
+compose.yml
 
-# Git / OS noise
+# ez standard
 .git
-.DS_Store
+.github
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+coverage

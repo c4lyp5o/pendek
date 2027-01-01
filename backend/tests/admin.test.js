@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { join } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // Pendek superadmin role system — guards + user CRUD (plan 2026-08-26).
 // E2E via a real spawned server (index.js calls app.listen at import, so
@@ -13,7 +14,7 @@ const TEST_PORT = 5129;
 const BASE = `http://127.0.0.1:${TEST_PORT}`;
 const PREFIX = "__TEST_";
 // Each request pretends to come from a distinct IP (rate-limit.js keys on
-// x-forwarded-for when TRUST_PROXY=true). Without this, the login limiter (10/min/IP) starves
+// x-forwarded-for from a trusted peer). Without this, the login limiter (10/min/IP) starves
 // later tests and every admin call looks like a 403 auth failure instead.
 let ipSeq = 0;
 function nextIp() {
@@ -25,15 +26,18 @@ const REG_USER = `${PREFIX}user`;
 const ADMIN_PASS = "test-admin-pass-123";
 const REG_PASS = "test-user-pass-123";
 
+const dataDir = mkdtempSync(join(tmpdir(), "pendek-e2e-"));
 let prisma = null;
 let bcrypt = null;
 let proc = null;
 let superadminId = null;
 let regularId = null;
 
+// Never POSTGRES_URL: bun loads backend/.env, which may name a real database.
 function testDbUrl() {
-	const dev = process.env.POSTGRES_URL || "";
-	return dev.replace("/pendek_dev", "/pendek_test");
+	const url = process.env.TEST_POSTGRES_URL;
+	if (!url) throw new Error("set TEST_POSTGRES_URL to a throwaway database (see DEVELOPER.md)");
+	return url;
 }
 
 function extractCookie(res) {
@@ -82,6 +86,11 @@ async function waitForServer(tries = 60) {
 beforeAll(async () => {
 	// Point THIS process at the scratch DB before prisma is constructed.
 	process.env.POSTGRES_URL = testDbUrl();
+	const migrated = Bun.spawnSync(["bunx", "prisma", "migrate", "deploy"], {
+		cwd: ROOT,
+		env: { ...process.env },
+	});
+	if (migrated.exitCode !== 0) throw new Error(`migrate failed: ${migrated.stderr}`);
 	const dbmod = await import("../db.js");
 	prisma = dbmod.prisma;
 	bcrypt = (await import("bcryptjs")).default;
@@ -107,7 +116,8 @@ beforeAll(async () => {
 		PORT: String(TEST_PORT),
 		POSTGRES_URL: testDbUrl(),
 		NODE_ENV: "test",
-		TRUST_PROXY: "true",
+		TRUSTED_PROXIES: "private",
+		DATA_DIR: dataDir,
 	};
 	proc = Bun.spawn(["bun", "index.js"], {
 		cwd: ROOT,
@@ -134,6 +144,7 @@ afterAll(async () => {
 		}
 	} finally {
 		if (proc) proc.kill();
+		rmSync(dataDir, { recursive: true, force: true });
 	}
 });
 
@@ -377,6 +388,13 @@ describe("hardening", () => {
 		}
 		expect(last).toBe(429);
 	}, 30000);
+});
+
+describe("static files (e2e)", () => {
+	test("an encoded ../ cannot leave the built frontend", async () => {
+		const res = await fetch(`${BASE}/assets/..%2f..%2f..%2fbackend%2fpackage.json`);
+		expect(await res.text()).not.toContain("pendek-backend");
+	});
 });
 
 describe("stale sessions (e2e)", () => {

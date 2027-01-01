@@ -1,13 +1,16 @@
 import { Elysia } from "elysia";
-import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import bcrypt from "bcryptjs";
 import { customAlphabet } from "nanoid";
 
-import { config, sessionOptions } from "./config.js";
+import { describeTrustedProxies } from "./clientIp.js";
+import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { getSession, requireLogin, requireSuperadmin } from "./auth.js";
 import { sanitizeUrl, sanitizeCode, isBlockedUrl } from "./validate.js";
-import { rateLimit, keyFor } from "./rate-limit.js";
+import { logger } from "./logger.js";
+import { rateLimit } from "./rate-limit.js";
+import { resolveStatic } from "./static.js";
 import {
 	redirectCache,
 	negativeCache,
@@ -86,7 +89,7 @@ function cleanUrls(urls, tags) {
 const app = new Elysia()
 	// Baseline browser security headers on every response (API + SPA + assets).
 	// Note: HSTS omitted deliberately — homelab serves plain HTTP on LAN; add
-	// it at the TLS-terminating proxy (Traefik) instead.
+	// it at the TLS-terminating proxy instead.
 	.onAfterHandle(({ set }) => {
 		const h = {
 			"X-Content-Type-Options": "nosniff",
@@ -94,12 +97,12 @@ const app = new Elysia()
 			"Referrer-Policy": "strict-origin-when-cross-origin",
 			"Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 			"Content-Security-Policy":
-				"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+				"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
 		};
 		set.headers = { ...h, ...(set.headers || {}) };
 	})
 	.onError(({ code, error, set }) => {
-		console.error(`[error] ${code}:`, error?.stack || error?.message || error);
+		logger.error(`[http] ${code}: ${error?.stack || error?.message || error}`);
 		set.status = code === "VALIDATION" ? 400 : 500;
 		return { message: "Something went wrong" };
 	});
@@ -601,11 +604,12 @@ app.use(admin);
 /* ------------------------------------------------------------------ */
 /* SPA fallback + server                                             */
 /* ------------------------------------------------------------------ */
-const SPA_INDEX = new URL("../frontend/dist/index.html", import.meta.url);
+const DIST = fileURLToPath(new URL("../frontend/dist", import.meta.url));
+const SPA_INDEX = `${DIST}/index.html`;
 // Derive the public base URL from the inbound request, so links made via
-// any reachable host (localhost, LAN IP, wireguard 192.168.1.10, or a
+// any reachable host (localhost, LAN IP, a VPN address, or a
 // reverse proxy domain) echo a working shortUrl instead of a hardcoded one.
-function originFor(request, set) {
+function originFor(request) {
 	const host = request?.headers?.get?.("host");
 	if (host) {
 		const h = host.toLowerCase();
@@ -626,7 +630,7 @@ function originFor(request, set) {
 }
 
 function spaIndex() {
-	return new Response(Bun.file(SPA_INDEX.pathname), {
+	return new Response(Bun.file(SPA_INDEX), {
 		headers: { "content-type": "text/html; charset=utf-8" },
 	});
 }
@@ -651,23 +655,15 @@ const MIME = {
 
 app.get("*", ({ request }) => {
 	// Anything under /api that reached here is a real miss -> let Elysia 404.
-	const url = new URL(request.url);
-	const pathname = decodeURIComponent(url.pathname);
+	const { pathname } = new URL(request.url);
 	if (pathname.startsWith("/api/")) return;
 
 	// Check for an actual file in the built SPA first (JS/CSS/media/fonts).
-	const p = pathname.startsWith("/") ? pathname.slice(1) : pathname;
-	const dist = new URL("../frontend/dist", import.meta.url);
-	const root = dist.pathname.endsWith("/") ? dist.pathname : dist.pathname + "/";
-	const candidate = root + p;
-	if (p && existsSync(candidate)) {
-		const ext = candidate.slice(candidate.lastIndexOf("."));
-		return new Response(Bun.file(candidate), {
-			headers: {
-				...(MIME[ext]
-					? { "content-type": MIME[ext] }
-					: { "content-type": "application/octet-stream" }),
-			},
+	const file = resolveStatic(DIST, pathname);
+	if (file) {
+		const ext = file.slice(file.lastIndexOf("."));
+		return new Response(Bun.file(file), {
+			headers: { "content-type": MIME[ext] || "application/octet-stream" },
 		});
 	}
 
@@ -675,8 +671,9 @@ app.get("*", ({ request }) => {
 	return spaIndex();
 });
 
-app.listen(config.port, () => {
-	console.log(`🩷 pendek running at http://localhost:${config.port}`);
+logger.info(describeTrustedProxies());
+app.listen({ port: config.port, hostname: config.host }, () => {
+	logger.info(`[server] pendek on ${config.host}:${config.port}`);
 	// Periodic flush of buffered redirect click counts to Postgres.
 	flushOnShutdown(startClickFlush());
 });

@@ -1,4 +1,4 @@
-import { config } from "./config.js";
+import { clientIp } from "./clientIp.js";
 
 // Simple in-memory fixed-window rate limiter, keyed per client IP.
 // Good enough for a single-process homelab app. Swap for Redis if you scale.
@@ -9,28 +9,16 @@ const stores = new Map();
 
 function storeFor(scope) {
 	let m = stores.get(scope);
-	if (!m) stores.set(scope, (m = new Map()));
+	if (!m) {
+		m = new Map();
+		stores.set(scope, m);
+	}
 	return m;
 }
 
-// Client IP for rate-limit keys. X-Forwarded-For is only honoured when
-// TRUST_PROXY=true, and then only its LAST entry — the one appended by our
-// own proxy (Traefik). Earlier entries are client-controlled and spoofable.
+// Client IP for rate-limit keys: TRUSTED_PROXIES and the rule are in clientIp.js.
 function keyFor(c) {
-	let ip = "";
-	if (config.trustProxy) {
-		const fwd = c?.request?.headers?.get?.("x-forwarded-for");
-		const parts = fwd ? fwd.split(",").map((s) => s.trim()).filter(Boolean) : [];
-		ip = parts.length ? parts[parts.length - 1] : "";
-	}
-	if (!ip) {
-		try {
-			ip = c?.server?.requestIP?.(c.request)?.address || "";
-		} catch {
-			/* ignore */
-		}
-	}
-	return ip || "unknown";
+	return clientIp(c?.request, c?.server) || "unknown";
 }
 
 /**

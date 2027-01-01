@@ -1,30 +1,35 @@
 # deps
 node_modules/
-**/node_modules/
 
 # build output
 frontend/dist/
+
+# left over from the Next.js version
 .next/
 out/
+.vercel
 
 # logs
 logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 
-# env — never commit secrets
+# env: never commit secrets
 .env
-.env*.local
-.env.example
+.env.*
+!.env.example
+# an older local copy; the real one is at the repo root
+/backend/.env.example
 
-# prisma
-*.db
-*.db-journal
+# runtime state (DATA_DIR default when run from source)
+/data/
+
+# local Docker Compose deployment (from compose.example.yml)
+compose.yml
+pendek-data/
 
 # misc
 .DS_Store
 coverage/
 *.pem
-.vercel
+*.db
+*.db-journal
