@@ -1,5 +1,5 @@
 import { getIronSession } from "iron-session";
-import cookie from "cookie";
+import { parseCookie, stringifySetCookie } from "cookie";
 import { sessionOptions, config } from "./config.js";
 import { prisma } from "./db.js";
 import { logger } from "./logger.js";
@@ -13,13 +13,15 @@ import { logger } from "./logger.js";
 function makeCookieStore(c) {
 	return {
 		get(name) {
-			const all = cookie.parse(c?.request?.headers?.get?.("cookie") || "");
+			const all = parseCookie(c?.request?.headers?.get?.("cookie") || "");
 			const v = all[name];
 			return v ? { name, value: v } : undefined;
 		},
 		set(name, value, opts = {}) {
 			const { httpOnly = true, secure, sameSite, path = "/", maxAge, expires } = opts;
-			const header = cookie.serialize(name, value, {
+			const header = stringifySetCookie({
+				name,
+				value,
 				httpOnly,
 				secure,
 				sameSite,

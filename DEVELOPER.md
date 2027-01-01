@@ -44,7 +44,7 @@ They never use `POSTGRES_URL`, so the database in `backend/.env` is safe.
 
 ## Linting
 
-[Biome](https://biomejs.dev) 2.6.10 is the only linter. It is pinned at the repo root, so run it from there: `bun run lint` checks, `bun run lint:fix` applies safe fixes. Configuration is `biome.json`; the formatter is off in the root config, so untouched files are never reformatted. CI runs the same command.
+[Biome](https://biomejs.dev) 2.6.12 is the only linter. It is pinned at the repo root, so run it from there: `bun run lint` checks, `bun run lint:fix` applies safe fixes. Configuration is `biome.json`; the formatter is off in the root config, so untouched files are never reformatted. CI runs the same command.
 
 ## Branches and releases
 

@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `compose.example.yml`, `DEVELOPER.md` and `AGENTS.md`.
 
 ### Changed
+- Dependencies updated, including cookie 2, concurrently 10.
 - The look shared by the ez apps, in light and dark.
 - Fonts are part of the app instead of loaded from Google.
 - Development images are also tagged `:sha-<commit>` instead of `:development-<commit>`.
