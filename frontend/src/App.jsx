@@ -1,44 +1,34 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-
-import { ThemeProvider } from "./context/theme";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
 import { SessionProvider } from "./context/session";
-
-import Home from "./pages/Home";
-import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
-import Links from "./pages/Links";
+import Toasts from "./ez/Toasts";
 import CreateLink from "./pages/CreateLink";
+import Dashboard from "./pages/Dashboard";
 import EditLink from "./pages/EditLink";
-import Users from "./pages/Users";
+import Home from "./pages/Home";
+import Links from "./pages/Links";
+import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
-import DashboardLayout from "./components/DashboardLayout";
+import Users from "./pages/Users";
 
 export default function App() {
 	return (
-		<ThemeProvider>
-			<SessionProvider>
-				<BrowserRouter>
-					<Routes>
-						<Route path="/" element={<Home />} />
-						<Route path="/login" element={<Login />} />
-						<Route path="/dashboard" element={<DashboardLayout />}>
-							<Route index element={<Dashboard />} />
-							<Route path="links" element={<Links />} />
-							<Route path="links/create" element={<CreateLink />} />
-							<Route path="links/:id" element={<EditLink />} />
-							<Route path="users" element={<Users />} />
-						</Route>
-						<Route path="*" element={<NotFound />} />
-					</Routes>
-					<ToastContainer
-						position="top-right"
-						autoClose={4000}
-						theme="colored"
-					/>
-				</BrowserRouter>
-			</SessionProvider>
-		</ThemeProvider>
+		<SessionProvider>
+			<Toasts />
+			<BrowserRouter>
+				<Routes>
+					<Route path="/" element={<Home />} />
+					<Route path="/login" element={<Login />} />
+					<Route path="/dashboard" element={<Layout />}>
+						<Route index element={<Dashboard />} />
+						<Route path="links" element={<Links />} />
+						<Route path="links/create" element={<CreateLink />} />
+						<Route path="links/:id" element={<EditLink />} />
+						<Route path="users" element={<Users />} />
+					</Route>
+					<Route path="*" element={<NotFound />} />
+				</Routes>
+			</BrowserRouter>
+		</SessionProvider>
 	);
 }

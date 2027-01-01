@@ -1,157 +1,59 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
+import { UrlRows } from "../components/UrlRows";
+import { toast } from "../ez/toast";
+import { btn, cx, inputCls, labelCls, PageHeader, Panel } from "../ez/ui";
+import { api } from "../lib/api";
+import { codeProblem, toBody, urlProblem, useUrlRows } from "../lib/urls";
 
-import UrlInput from "../components/urlInput";
-
-export default function AddLink() {
+export default function CreateLink() {
 	const navigate = useNavigate();
+	const list = useUrlRows();
 	const [code, setCode] = useState("");
-	const [urls, setUrls] = useState([""]);
-	const [tags, setTags] = useState([""]);
 	const [loading, setLoading] = useState(false);
 
-	const handleSubmit = async (event) => {
-		event.preventDefault();
-
-		if (urls.some((url) => !url)) {
-			toast.error("URL is required");
-			return;
-		}
-
-		// Empty code is allowed -> backend auto-generates one.
-		if (code.trim()) {
-			const trimmed = code.trim();
-			if (trimmed.match(/[^a-zA-Z0-9]|^(dashboard|login|signup|api)$/i)) {
-				toast.error("Invalid code");
-				return;
-			}
-
-			if (trimmed.length < 4) {
-				toast.error("Code must be at least 4 characters");
-				return;
-			}
-
-			if (trimmed.length > 25) {
-				toast.error("Code must be less than 25 characters");
-				return;
-			}
-		}
-
-		const invalid = urls.find(
-			(u) => !u.trim().startsWith("http://") && !u.trim().startsWith("https://")
-		);
-		if (invalid) {
-			toast.error(`Invalid URL: ${invalid}`);
-			return;
-		}
-
+	const handleSubmit = async (e) => {
+		e.preventDefault();
+		// An empty code is fine: the server makes one.
+		const problem = (code && codeProblem(code)) || urlProblem(list.rows);
+		if (problem) return toast.error(problem);
+		setLoading(true);
 		try {
-			setLoading(true);
-
-			const response = await fetch("/api/links/create", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				credentials: "include",
-				body: JSON.stringify({ code: code.trim(), urls, tags }),
-			});
-
-			if (!response.ok) {
-				const errorData = await response.json();
-				throw new Error(errorData.message);
-			}
-
-			toast.success("Link created successfully");
+			await api("/api/links/create", { method: "POST", body: { code, ...toBody(list.rows) } });
+			toast.success("Link created");
 			navigate("/dashboard/links");
-		} catch (error) {
-			toast.error(`Oops! ${error.message}`);
+		} catch (err) {
+			toast.error(err.message);
 			setLoading(false);
 		}
 	};
 
-	const addUrlInput = () => {
-		setUrls([...urls, ""]);
-		setTags([...tags, ""]);
-	};
-
-	const removeUrlInput = (index) => {
-		setUrls(urls.filter((_, i) => i !== index));
-		setTags(tags.filter((_, i) => i !== index));
-	};
-
-	const updateUrl = (index, url) => {
-		const newUrls = [...urls];
-		newUrls[index] = url;
-		setUrls(newUrls);
-	};
-
-	const updateTag = (index, tag) => {
-		const newTags = [...tags];
-		newTags[index] = tag;
-		setTags(newTags);
-	};
-
 	return (
 		<>
-			<div className="flex items-center justify-between">
-				<div className="min-w-0 flex-1">
-					<h1 className="text-lg font-semibold tracking-tight">
-						Create new link
-					</h1>
-				</div>
-				<Link
-					to="/dashboard/links"
-					className="text-sm text-dim hover:text-ink transition-colors"
-				>
-					← Back to links
-				</Link>
-			</div>
-			<form onSubmit={handleSubmit} className="mt-7 max-w-3xl">
-				<div className="rounded-lg bg-surface hairline p-6">
-					<div>
-						<label htmlFor="code" className="label">
-							Code
-						</label>
-						<p className="text-xs text-mute mt-1 mb-2">
-							Custom code, 4–25 alphanumeric characters (letters &amp;
-							numbers only). Leave empty to auto-generate.
-						</p>
-						<div>
-							<input
-								type="text"
-								name="code"
-								id="code"
-								value={code}
-								onChange={(e) => setCode(e.target.value.replace(/\s/g, ""))}
-								className="input"
-								placeholder="e.g. myshortlink"
-							/>
-						</div>
-					</div>
-
-					<div className="mt-6 flex flex-col gap-3">
-						{urls.map((url, index) => (
-							<UrlInput
-								key={index}
-								urls={urls}
-								url={url}
-								tag={tags[index]}
-								updateUrl={updateUrl}
-								updateTag={updateTag}
-								addUrlInput={addUrlInput}
-								removeUrlInput={removeUrlInput}
-								index={index}
-							/>
-						))}
-					</div>
-				</div>
-
-				<div className="mt-6 flex justify-end">
-					<button
-						type="submit"
-						disabled={loading}
-						className={`btn btn-primary ${loading ? "opacity-60 cursor-not-allowed" : ""}`}
-					>
+			<PageHeader title="New link" />
+			<form onSubmit={handleSubmit} noValidate className="mt-5 max-w-3xl space-y-4">
+				<Panel>
+					<label htmlFor="code" className={labelCls}>
+						Code (optional)
+					</label>
+					<input
+						id="code"
+						value={code}
+						onChange={(e) => setCode(e.target.value.replace(/\s/g, ""))}
+						className={cx(inputCls, "font-code")}
+						autoComplete="off"
+						placeholder="mylink"
+					/>
+					<p className="mt-2 mb-5 text-[12px] text-mute">
+						4 to 25 letters and numbers. Leave it empty and pendek makes one.
+					</p>
+					<UrlRows list={list} />
+				</Panel>
+				<div className="flex justify-end gap-2">
+					<Link to="/dashboard/links" className={cx(btn.base, btn.ghost)}>
+						Cancel
+					</Link>
+					<button type="submit" disabled={loading} className={cx(btn.base, btn.primary)}>
 						{loading ? "Creating…" : "Create link"}
 					</button>
 				</div>

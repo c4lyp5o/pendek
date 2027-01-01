@@ -1,4 +1,5 @@
 import { prisma } from "./db.js";
+import { logger } from "./logger.js";
 
 /**
  * Redirect hot path — in-process LRU.
@@ -118,7 +119,7 @@ export function startClickFlush(intervalMs = 10_000) {
 		try {
 			await flushClicks();
 		} catch (err) {
-			console.error("[cache] click flush failed:", err?.message || err);
+			logger.error(`[cache] click flush failed: ${err?.message || err}`);
 		} finally {
 			flushing = false;
 		}
@@ -140,7 +141,7 @@ export function flushOnShutdown(timer) {
 			while (flushing) await new Promise((r) => setTimeout(r, 50));
 			await flushClicks();
 		} catch (err) {
-			console.error(`[cache] final click flush failed on ${signal}:`, err?.message || err);
+			logger.error(`[cache] final click flush failed on ${signal}: ${err?.message || err}`);
 		}
 		await prisma.$disconnect().catch(() => {});
 		process.exit(0);

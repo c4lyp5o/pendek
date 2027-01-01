@@ -1,5 +1,12 @@
+// TRUST_PROXY (up to 2.1.0) became TRUSTED_PROXIES. `true` is now the default,
+// for private peers; an explicit `false` still means "ignore the headers".
+if (!process.env.TRUSTED_PROXIES && process.env.TRUST_PROXY === "false") {
+	process.env.TRUSTED_PROXIES = "none";
+}
+
 export const config = {
 	port: Number(process.env.PORT) || 5000,
+	host: process.env.HOST || "0.0.0.0",
 	// iron-session
 	cookieName: process.env.COOKIE_NAME || "pendek_session",
 	cookiePassword: process.env.COOKIE_PASSWORD, // required, >=32 chars
@@ -22,8 +29,6 @@ export const config = {
 	// security
 	disableAutoCreate: process.env.DISABLE_AUTO_CREATE === "true",
 	honeypotField: process.env.HONEYPOT_FIELD || "company",
-	// Only trust X-Forwarded-For when running behind our own reverse proxy.
-	trustProxy: process.env.TRUST_PROXY === "true",
 	// Input limits for link creation
 	maxUrlsPerLink: Number(process.env.MAX_URLS_PER_LINK) || 10,
 	maxUrlLength: Number(process.env.MAX_URL_LENGTH) || 2048,

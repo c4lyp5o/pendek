@@ -1,99 +1,78 @@
-# 🔗 pendek
+# pendek
 
-A small, self-hosted URL shortener. *Pendek* is Malay for "short".
+A small self-hosted URL shortener. *Pendek* is Malay for "short".
 
-- **Backend:** [Bun](https://bun.sh) + [Elysia](https://elysiajs.com) + [Prisma](https://www.prisma.io) on PostgreSQL
-- **Frontend:** React 19 + Vite, served as a static SPA by the backend
-- **Shipped as:** one Docker image, `ghcr.io/c4lyp5o/pendek`
+## What it does
 
-## Features
+- Makes short links from the start page, without an account. You can turn that off.
+- Gives each account its own links, with custom codes of 4 to 25 letters and numbers.
+- Shows a QR code and a click count for every link.
+- Holds several tagged URLs under one code. Opening such a code returns the list as JSON.
+- Lets a superadmin create accounts, set roles and reset passwords. There is no public sign-up.
 
-- Anonymous short links from the home page. You can turn this off with `DISABLE_AUTO_CREATE=true`.
-- Accounts that can create custom codes (4–25 alphanumeric characters) and edit, disable or delete their links
-- **Multi-links:** one code that opens a picker with several tagged destinations
-- QR code for every link
-- Click counting, buffered in memory and written to the database in batches
-- Superadmin role that manages users. There is no public signup.
-- Hardening: rate limiting, constant-time login, `http`/`https`-only URL validation, blocked shortener domains, input size caps, CSP and security headers, and a `Host` header allowlist for generated links
+## Run with Docker Compose
 
-## Quick start (development)
+You need a PostgreSQL database that the container can reach.
 
-Requirements: Bun ≥ 1.4 and PostgreSQL.
+1. Copy the example files:
 
-```bash
-git clone https://github.com/c4lyp5o/pendek.git
-cd pendek
-bun run install            # installs backend + frontend deps
+   ```bash
+   cp compose.example.yml compose.yml && cp .env.example .env
+   ```
 
-cp .env.example backend/.env
-# edit backend/.env: set POSTGRES_URL and COOKIE_PASSWORD (openssl rand -hex 32)
+2. Make a session key:
 
-cd backend
-bun run db:migrate         # apply migrations
-bun run create-superadmin admin 'a-strong-password'
-cd ..
+   ```bash
+   openssl rand -hex 32
+   ```
 
-bun run dev                # backend :5000 + Vite dev server
-```
+3. In `.env`, set `COOKIE_PASSWORD` to that key, `POSTGRES_URL` to your database and `BASE_URL` to the address people will use.
 
-## Deploying with Docker
+4. Start it. pendek creates its tables on the first start:
 
-`compose.yml` runs the published image behind Traefik. Secrets come from a gitignored `.env` next to it:
+   ```bash
+   docker compose up -d
+   ```
 
-```env
-POSTGRES_URL=postgresql://user:password@db-host:5432/pendek
-COOKIE_PASSWORD=<at least 32 random characters>
-```
+5. Create your account:
 
-```bash
-docker compose up -d
-docker compose exec pendek bun scripts/create-superadmin.js admin 'a-strong-password'
-```
+   ```bash
+   docker compose exec pendek bun scripts/create-superadmin.js admin 'a-strong-password'
+   ```
 
-On start, the container applies pending migrations (`prisma migrate deploy`) and then serves on port 5000. A database created by an older version with `prisma db push` is baselined automatically on first start.
-
-To change the schema, edit `backend/prisma/schema.prisma` and run `bun run db:migration --name <change>`. Then commit the generated folder under `prisma/migrations/`.
+You should see pendek at http://localhost:5000. Your links live in PostgreSQL, so back that database up. `./pendek-data` only holds logs.
 
 ## Configuration
 
-| Variable | Default | Description |
+| Variable | Default | What it does |
 | --- | --- | --- |
-| `POSTGRES_URL` | — (required) | PostgreSQL connection string |
-| `COOKIE_PASSWORD` | — (required) | Session encryption key, at least 32 chars |
-| `PORT` | `5000` | HTTP port |
-| `BASE_URL` | `http://localhost:5000` | Fallback origin used in generated short URLs |
-| `ALLOWED_HOSTS` | *(empty)* | Comma-separated extra hosts allowed in generated short URLs |
-| `TRUST_PROXY` | `false` | Set `true` **only** behind a reverse proxy that appends `X-Forwarded-For`. The rate limiter then keys on the last (proxy-added) hop. |
-| `DISABLE_AUTO_CREATE` | `false` | `true` disables anonymous link creation |
-| `HONEYPOT_FIELD` | `company` | Body field that marks a bot submission if it is filled in |
-| `MAX_URLS_PER_LINK` | `10` | Max destinations per link |
-| `MAX_URL_LENGTH` | `2048` | Max length of a destination URL |
-| `MAX_TAG_LENGTH` | `50` | Max length of a multi-link tag |
-| `CODE_ALPHABET` / `CODE_LENGTH` | `23456789abcdefghijkmnpqrstuvwxyz` / `6` | Auto-generated code format |
-| `COOKIE_NAME` / `COOKIE_TTL` | `pendek_session` / `604800` | Session cookie name and lifetime (s) |
-| `LOGOUT_TIME` | `86400` | If set, sessions older than this (s) are forced to log in again |
+| `POSTGRES_URL` | required | PostgreSQL connection string |
+| `COOKIE_PASSWORD` | required | Encrypts sessions; at least 32 characters |
+| `BASE_URL` | `http://localhost:5000` | The address used in short links |
+| `ALLOWED_HOSTS` | not set | More hosts that may appear in short links, separated by commas |
+| `DISABLE_AUTO_CREATE` | `false` | `true` turns off links made without an account |
+| `TRUSTED_PROXIES` | `private` | Which proxies may say who the client is |
+| `PORT` / `HOST` | `5000` / `0.0.0.0` | Where pendek listens |
+| `DATA_DIR` | `/data` in the image, `./data` from source | Holds `logs/` |
+| `MAX_URLS_PER_LINK` | `10` | URLs under one code |
+| `MAX_URL_LENGTH` / `MAX_TAG_LENGTH` | `2048` / `50` | Longest URL and tag |
+| `CODE_ALPHABET` / `CODE_LENGTH` | `23456789abcdefghijkmnpqrstuvwxyz` / `6` | How generated codes look |
+| `COOKIE_NAME` / `COOKIE_TTL` | `pendek_session` / `604800` | Session cookie name and lifetime in seconds |
+| `LOGOUT_TIME` | not set | Signs people out this many seconds after they signed in |
+| `HONEYPOT_FIELD` | `company` | A hidden field; a request that fills it in is refused |
 
-## Testing
+## Run behind a reverse proxy
 
-```bash
-cd backend && bun test
-```
+pendek works behind any reverse proxy (Traefik, Caddy, nginx, a cloud load balancer) or none. Point the proxy at port 5000 of the container.
 
-The admin/end-to-end suite spawns a real server against a scratch database. It takes `POSTGRES_URL` and swaps `/pendek_dev` for `/pendek_test`, so that database must exist and have the migrations applied (`POSTGRES_URL=…/pendek_test bunx prisma migrate deploy`).
+- **HTTPS**: signing in needs it. The session cookie is only sent over HTTPS, except on `localhost`.
+- **Client IP**: nothing to set for a proxy on the same Docker network or LAN. pendek reads `X-Forwarded-For` from private and loopback peers (`TRUSTED_PROXIES=private`, the default). For a proxy elsewhere, set `TRUSTED_PROXIES` to its address or subnet; `none` turns forwarding headers off.
+- **Close the port**: with a proxy in front, don't publish port 5000 to the network. Remove `ports:` or bind it to `127.0.0.1`. Otherwise someone can reach pendek around the proxy and choose their own IP.
 
-## Branches & releases
+## Development
 
-- `development` is the integration branch. Open pull requests against it.
-- `master` is the release branch. Every push builds and publishes `ghcr.io/c4lyp5o/pendek:<version>` and `:latest`.
-
-CI runs the test suite and the frontend build on every push and pull request. Versions follow [SemVer](https://semver.org). See [CHANGELOG.md](CHANGELOG.md).
-
-## Contributing
-
-1. Fork the repo and branch off `development`.
-2. Make your change. Add tests and make sure `bun test` passes.
-3. Open a pull request against `development`.
+Setup, commands, tests and releases are in [DEVELOPER.md](DEVELOPER.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE) © 2023-2026 c4lyp5o
+[MIT](LICENSE)

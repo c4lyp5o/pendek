@@ -10,6 +10,10 @@ updates:
     target-branch: "development"
     schedule:
       interval: "weekly"
+    groups:
+      # React refuses to start when these two differ.
+      react:
+        patterns: ["react", "react-dom"]
   - package-ecosystem: "github-actions"
     directory: "/"
     target-branch: "development"

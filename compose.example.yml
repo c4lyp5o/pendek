@@ -1,0 +1,23 @@
+# pendek with Docker Compose. Copy this file, fill in .env, then start it:
+#
+#   cp compose.example.yml compose.yml
+#   cp .env.example .env    (then set POSTGRES_URL and COOKIE_PASSWORD)
+#   docker compose up -d
+#
+# It needs a PostgreSQL database; README, "Run with Docker Compose".
+# It works behind any reverse proxy (Traefik, Caddy, nginx, a cloud load
+# balancer) or none: point the proxy at port 5000. README, "Run behind a
+# reverse proxy", covers HTTPS and client IPs.
+services:
+  pendek:
+    image: ghcr.io/c4lyp5o/pendek:latest
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - path: .env
+        required: false
+    # environment:
+    #   - TRUSTED_PROXIES=private   # the default; README, "Run behind a reverse proxy"
+    volumes:
+      - ./pendek-data:/data

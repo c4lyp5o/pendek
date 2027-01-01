@@ -1,7 +1,8 @@
 import { getIronSession } from "iron-session";
-import cookie from "cookie";
+import { parseCookie, stringifySetCookie } from "cookie";
 import { sessionOptions, config } from "./config.js";
 import { prisma } from "./db.js";
+import { logger } from "./logger.js";
 
 /**
  * iron-session adapter backed by Elysia's raw request Cookie header (read)
@@ -12,13 +13,15 @@ import { prisma } from "./db.js";
 function makeCookieStore(c) {
 	return {
 		get(name) {
-			const all = cookie.parse(c?.request?.headers?.get?.("cookie") || "");
+			const all = parseCookie(c?.request?.headers?.get?.("cookie") || "");
 			const v = all[name];
 			return v ? { name, value: v } : undefined;
 		},
 		set(name, value, opts = {}) {
 			const { httpOnly = true, secure, sameSite, path = "/", maxAge, expires } = opts;
-			const header = cookie.serialize(name, value, {
+			const header = stringifySetCookie({
+				name,
+				value,
 				httpOnly,
 				secure,
 				sameSite,
@@ -40,7 +43,7 @@ export async function getSession(c) {
 	try {
 		return await getIronSession(makeCookieStore(c), sessionOptions);
 	} catch (e) {
-		console.error("[session] error:", e?.stack || e?.message || e);
+		logger.error(`[session] ${e?.stack || e?.message || e}`);
 		return null;
 	}
 }

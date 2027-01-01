@@ -5,6 +5,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.0] - 2027-01-01
+
+### Upgrading
+- `TRUST_PROXY` became `TRUSTED_PROXIES`. Remove `TRUST_PROXY=true`: a proxy on the same Docker network or LAN is now trusted by default. `TRUST_PROXY=false` still turns forwarding headers off. For a proxy with a public address, set `TRUSTED_PROXIES` to it.
+- The container runs as uid 1000 instead of root, and writes logs to `/data`.
+- `compose.yml` left the repo. Keep your own copy, or start from `compose.example.yml`.
+
+### Security
+- An encoded `../` in a URL could read any file the server could read, without signing in. If pendek was reachable from the internet and its passwords were in such a file (`backend/.env` when run from source), change them. Passwords passed to the container as environment variables could not be read this way.
+- The container no longer runs as root.
+
+### Added
+- Logs in `/data/logs/pendek.log`, and `DATA_DIR`.
+- `compose.example.yml`, `DEVELOPER.md` and `AGENTS.md`.
+
+### Changed
+- Dependencies updated, including cookie 2, concurrently 10.
+- The look shared by the ez apps, in light and dark.
+- Fonts are part of the app instead of loaded from Google.
+- Development images are also tagged `:sha-<commit>` instead of `:development-<commit>`.
+
+### Fixed
+- The page stayed blank on `development`: `react` and `react-dom` had different versions.
+- Copying a link from its edit page left out `https://`.
+
+### Removed
+- The sign-up links, which led to a page that did not exist.
+
 ## [2.1.0] - 2026-11-02
 
 ### Security
@@ -45,6 +73,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Original Next.js implementation.
 
-[Unreleased]: https://github.com/c4lyp5o/pendek/compare/v2.1.0...development
+[Unreleased]: https://github.com/c4lyp5o/pendek/compare/v2.2.0...development
+[2.2.0]: https://github.com/c4lyp5o/pendek/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/c4lyp5o/pendek/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/c4lyp5o/pendek/releases/tag/v2.0.0
