@@ -14,14 +14,10 @@
 		"create-superadmin": "bun scripts/create-superadmin.js"
 	},
 	"dependencies": {
-		"@elysiajs/static": "^1.4.12",
 		"@prisma/client": "^5.22.0",
-		"bcryptjs": "^3.0.3",
-		"cookie": "2.0.2",
 		"deadslog": "^2.0.0",
 		"elysia": "^1.4.34",
 		"iron-session": "^9.1.1",
-		"nanoid": "^6.0.2",
 		"prisma": "^5.22.0"
 	},
 	"devDependencies": {

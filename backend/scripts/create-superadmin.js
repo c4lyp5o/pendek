@@ -1,8 +1,8 @@
 // Bootstrap (or reset) a superadmin account. Public signup is disabled, so
 // this is how the first account gets created.
 //   bun scripts/create-superadmin.js <username> <password>
-import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
+import { hashPassword } from "../password.js";
 
 const [username, password] = process.argv.slice(2);
 if (!username || !password || password.length < 8 || !/^[a-zA-Z0-9_]{1,30}$/.test(username)) {
@@ -10,7 +10,7 @@ if (!username || !password || password.length < 8 || !/^[a-zA-Z0-9_]{1,30}$/.tes
 	process.exit(1);
 }
 
-const hash = await bcrypt.hash(password, 12);
+const hash = await hashPassword(password);
 const user = await prisma.user.upsert({
 	where: { username },
 	update: { password: hash, role: "superadmin" },

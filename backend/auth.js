@@ -1,5 +1,4 @@
 import { getIronSession } from "iron-session";
-import { parseCookie, stringifySetCookie } from "cookie";
 import { sessionOptions, config } from "./config.js";
 import { prisma } from "./db.js";
 import { logger } from "./logger.js";
@@ -13,22 +12,19 @@ import { logger } from "./logger.js";
 function makeCookieStore(c) {
 	return {
 		get(name) {
-			const all = parseCookie(c?.request?.headers?.get?.("cookie") || "");
-			const v = all[name];
+			const v = new Bun.CookieMap(c?.request?.headers?.get?.("cookie") || "").get(name);
 			return v ? { name, value: v } : undefined;
 		},
 		set(name, value, opts = {}) {
 			const { httpOnly = true, secure, sameSite, path = "/", maxAge, expires } = opts;
-			const header = stringifySetCookie({
-				name,
-				value,
+			const header = new Bun.Cookie(name, value, {
 				httpOnly,
 				secure,
 				sameSite,
 				path,
 				maxAge,
 				expires: typeof expires === "string" ? new Date(expires) : expires,
-			});
+			}).toString();
 			if (!Array.isArray(c.set.headers["Set-Cookie"])) c.set.headers["Set-Cookie"] = [];
 			c.set.headers["Set-Cookie"].push(header);
 		},

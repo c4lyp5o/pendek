@@ -1,11 +1,11 @@
 import { Elysia } from "elysia";
 import { fileURLToPath } from "node:url";
-import bcrypt from "bcryptjs";
-import { customAlphabet } from "nanoid";
 
 import { describeTrustedProxies } from "./clientIp.js";
+import { randomCode } from "./codes.js";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
+import { hashPassword, verifyPassword } from "./password.js";
 import { getSession, requireLogin, requireSuperadmin } from "./auth.js";
 import { sanitizeUrl, sanitizeCode, isBlockedUrl } from "./validate.js";
 import { logger } from "./logger.js";
@@ -45,7 +45,7 @@ function invalidateCode(code) {
 }
 
 // Auto short-code generator honoring config alphabet/length.
-const generateCode = customAlphabet(config.codeAlphabet, config.codeLength);
+const generateCode = () => randomCode(config.codeAlphabet, config.codeLength);
 
 // Create a Code row with an auto-generated code, retrying on the rare
 // unique-collision instead of letting Prisma's P2002 bubble to a 500.
@@ -234,9 +234,9 @@ app
 
 		// Always run a compare even for missing users, to keep timing constant.
 		// The fallback is a REAL bcrypt hash of a dummy password — a malformed
-		// hash would make compare() return immediately and leak via timing.
+		// hash would make the check return immediately and leak via timing.
 		const hash = user?.password || "$2a$12$6pX3jt3ygSEq4KaK3I.3eehUI6NvPsH7Rb1lE66l7ARzloN1erEO2";
-		const ok = await bcrypt.compare(String(password), hash);
+		const ok = await verifyPassword(password, hash);
 
 		if (!user || !ok) {
 			set.status = 401;
@@ -508,7 +508,7 @@ admin
 				return { message: "That username is already taken" };
 			}
 
-			const hash = await bcrypt.hash(String(password), 12);
+			const hash = await hashPassword(password);
 			const user = await prisma.user.create({
 				data: { username: String(username), password: hash, role: r },
 				select: { id: true, username: true, role: true, createdAt: true },
@@ -555,7 +555,7 @@ admin
 			set.status = 404;
 			return { message: "User not found" };
 		}
-		const hash = await bcrypt.hash(String(password), 12);
+		const hash = await hashPassword(password);
 		await prisma.user.update({
 			where: { id },
 			data: { password: hash },
