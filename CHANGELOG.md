@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.0] - 2027-01-01
+
 ### Upgrading
 - `TRUST_PROXY` became `TRUSTED_PROXIES`. Remove `TRUST_PROXY=true`: a proxy on the same Docker network or LAN is now trusted by default. `TRUST_PROXY=false` still turns forwarding headers off. For a proxy with a public address, set `TRUSTED_PROXIES` to it.
 - The container runs as uid 1000 instead of root, and writes logs to `/data`.
@@ -71,6 +73,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Original Next.js implementation.
 
-[Unreleased]: https://github.com/c4lyp5o/pendek/compare/v2.1.0...development
+[Unreleased]: https://github.com/c4lyp5o/pendek/compare/v2.2.0...development
+[2.2.0]: https://github.com/c4lyp5o/pendek/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/c4lyp5o/pendek/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/c4lyp5o/pendek/releases/tag/v2.0.0
