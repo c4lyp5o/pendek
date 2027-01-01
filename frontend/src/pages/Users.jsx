@@ -55,7 +55,7 @@ export default function Users() {
 		password: { title: `New password for ${user?.username}`, action: "Change password" },
 		delete: {
 			title: `Delete ${user?.username}?`,
-			subtitle: "Their links keep working, but nobody owns them any more.",
+			subtitle: "This cannot be undone.",
 			action: "Delete user",
 		},
 	}[dialog?.kind];
@@ -157,6 +157,9 @@ export default function Users() {
 				}
 			>
 				<div className="space-y-4">
+					{dialog?.kind === "delete" && (
+						<p className="text-[13px] text-dim">Their links keep working, but nobody owns them any more.</p>
+					)}
 					{dialog?.kind === "create" && (
 						<div>
 							<label htmlFor="new-username" className={labelCls}>
